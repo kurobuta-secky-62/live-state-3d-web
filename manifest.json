@@ -1,0 +1,10 @@
+{
+  "name": "LIVE STAGE 3D SIMULATOR",
+  "short_name": "LiveStage3D",
+  "description": "音楽ライブ会場のレイアウト設計・3D視点シミュレーションツール（PC・スマホ対応）",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f131f",
+  "theme_color": "#0f131f",
+  "orientation": "any"
+}

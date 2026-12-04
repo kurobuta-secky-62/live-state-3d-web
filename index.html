@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f131f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>LIVE STAGE 3D SIMULATOR — 音楽ライブ外観シミュレーション</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./css/styles.css?v=7" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header & Stepper -->
+    <header class="top-header">
+      <div class="brand-row">
+        <div class="brand-title">
+          <span class="brand-dot"></span>
+          <span>LIVE STAGE 3D</span>
+        </div>
+        <div class="header-actions">
+          <button id="btn-save-json" class="btn btn-ghost btn-sm" title="設定をJSON保存">保存</button>
+          <label class="btn btn-ghost btn-sm file-btn" title="JSON設定を読み込み">
+            読込<input id="input-load-json" type="file" accept=".json,application/json" hidden />
+          </label>
+          <button id="btn-reset-all" class="btn btn-ghost btn-sm" title="初期状態にリセット">初期化</button>
+        </div>
+      </div>
+      <nav class="stepper" aria-label="シミュレーション手順">
+        <button class="step-tab active" data-step="0"><span class="step-num">1</span><span class="step-lbl">会場サイズ</span></button>
+        <span class="step-sep">›</span>
+        <button class="step-tab" data-step="1"><span class="step-num">2</span><span class="step-lbl">ステージ境目</span></button>
+        <span class="step-sep">›</span>
+        <button class="step-tab" data-step="2"><span class="step-num">3</span><span class="step-lbl">バンド・機材・照明</span></button>
+        <span class="step-sep">›</span>
+        <button class="step-tab" data-step="3"><span class="step-num">4</span><span class="step-lbl">3D表示</span></button>
+      </nav>
+    </header>
+
+    <!-- Main Step Container -->
+    <main class="main-content">
+      <!-- ==================== STEP 1: VENUE SIZE ==================== -->
+      <section id="step-0" class="step-panel active">
+        <div class="split-layout">
+          <div class="side-panel">
+            <h2 class="section-title">Step 1: ライブ会場のサイズと雰囲気</h2>
+            <p class="section-sub">会場の幅・奥行・天井高さ・ステージ高さを入力するか、規模プリセットから選んでください。</p>
+
+            <div class="card">
+              <div class="card-title">会場規模プリセット</div>
+              <div id="venue-preset-grid" class="grid-2"></div>
+              <div class="preset-divider"></div>
+              <label class="field">
+                <span>特定のライブハウス (全国主要会場)</span>
+                <select id="sel-specific-venue">
+                  <option value="">-- 特定のライブハウスを選択 --</option>
+                </select>
+              </label>
+              <div id="specific-venue-note" class="venue-note hidden"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">会場寸法 (メートル)</div>
+              <div class="form-grid">
+                <label class="field">
+                  <span>会場の幅 (横・X)</span>
+                  <div class="input-unit"><input id="inp-venue-w" type="number" min="4" max="60" step="0.5" /><span>m</span></div>
+                </label>
+                <label class="field">
+                  <span>会場の奥行 (縦・Z)</span>
+                  <div class="input-unit"><input id="inp-venue-d" type="number" min="6" max="80" step="0.5" /><span>m</span></div>
+                </label>
+                <label class="field">
+                  <span>天井の高さ (Y)</span>
+                  <div class="input-unit"><input id="inp-venue-h" type="number" min="2.8" max="25" step="0.2" /><span>m</span></div>
+                </label>
+                <label class="field">
+                  <span>ステージの高さ</span>
+                  <div class="input-unit"><input id="inp-stage-h" type="number" min="0" max="2.5" step="0.1" /><span>m</span></div>
+                </label>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">ライブ演出・客席の入り具合</div>
+              <label class="field">
+                <span>会場照明テーマ</span>
+                <select id="sel-theme-step1"></select>
+              </label>
+              <label class="field">
+                <span>観客の入り具合: <strong id="lbl-density">75%</strong></span>
+                <input id="rng-density" type="range" min="0" max="100" step="5" />
+              </label>
+            </div>
+          </div>
+
+          <div class="canvas-stage">
+            <div class="canvas-card full-height">
+              <canvas id="canvas-schematic" class="interactive-canvas"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STEP 2: STAGE BOUNDARY ==================== -->
+      <section id="step-1" class="step-panel">
+        <div class="split-layout reverse-mobile">
+          <div class="canvas-stage">
+            <div class="canvas-card full-height">
+              <div class="canvas-floating-bar">
+                <div class="zoom-pill">
+                  <button id="btn-bnd-zoom-out" class="btn btn-sm" title="縮小">−</button>
+                  <button id="btn-bnd-zoom-reset" class="btn btn-sm" title="100%に戻す">100%</button>
+                  <button id="btn-bnd-zoom-in" class="btn btn-sm" title="拡大">＋</button>
+                </div>
+                <span class="hint-pill">ピンチで拡大縮小 / ハンドルをドラッグ</span>
+              </div>
+              <canvas id="canvas-boundary" class="interactive-canvas"></canvas>
+            </div>
+          </div>
+
+          <div class="side-panel">
+            <h2 class="section-title">Step 2: ステージと客席の境目</h2>
+            <p class="section-sub">見取り図上の白いハンドル（または境目）をドラッグして自由に調整してください。</p>
+
+            <div class="card">
+              <div class="card-title">ステージ境目の形状</div>
+              <div class="radio-list">
+                <label class="radio-item"><input type="radio" name="boundary-style" value="straight" /><span>直線 (標準ライブハウス)</span></label>
+                <label class="radio-item"><input type="radio" name="boundary-style" value="thrust" /><span>中央張り出し / 花道 (T字ステージ)</span></label>
+                <label class="radio-item"><input type="radio" name="boundary-style" value="curved" /><span>曲線 / アーチ張り出し</span></label>
+                <label class="radio-item"><input type="radio" name="boundary-style" value="custom" /><span>カスタム自由線 (タップで頂点追加)</span></label>
+              </div>
+              <div id="custom-boundary-actions" class="row-gap hidden">
+                <button id="btn-custom-del-point" class="btn btn-danger btn-sm">選択中の頂点を削除</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">数値で微調整</div>
+              <div class="form-grid">
+                <label class="field">
+                  <span>基本ステージ奥行</span>
+                  <div class="input-unit"><input id="inp-base-depth" type="number" min="1.5" max="60" step="0.25" /><span>m</span></div>
+                </label>
+                <label class="field" id="wrap-thrust-len">
+                  <span>張り出し長さ</span>
+                  <div class="input-unit"><input id="inp-thrust-len" type="number" min="0.5" max="30" step="0.25" /><span>m</span></div>
+                </label>
+                <label class="field" id="wrap-thrust-w">
+                  <span>張り出し幅比率</span>
+                  <div class="input-unit"><input id="inp-thrust-w" type="number" min="10" max="75" step="2" /><span>%</span></div>
+                </label>
+                <label class="field" id="wrap-curve-bulge">
+                  <span>アーチ膨らみ</span>
+                  <div class="input-unit"><input id="inp-curve-bulge" type="number" min="-3" max="15" step="0.25" /><span>m</span></div>
+                </label>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">エリア計算 (リアルタイム)</div>
+              <div id="boundary-stats" class="stats-box"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STEP 3: BAND, GEAR & SPOTLIGHTS ==================== -->
+      <section id="step-2" class="step-panel">
+        <div class="split-layout reverse-mobile">
+          <div class="canvas-stage">
+            <div class="canvas-card full-height">
+              <div class="canvas-floating-bar">
+                <div class="toolbar-group">
+                  <button id="btn-tap-place-toggle" class="btn btn-sm btn-accent">タップ追加: ON</button>
+                  <button id="btn-auto-fit" class="btn btn-sm" title="①会場サイズと②ステージ境目に合わせてバンド・機材・照明を再配置">自動フィット</button>
+                </div>
+                <div class="zoom-pill">
+                  <button id="btn-map-zoom-out" class="btn btn-sm" title="縮小">−</button>
+                  <button id="btn-map-zoom-reset" class="btn btn-sm" title="100%に戻す">100%</button>
+                  <button id="btn-map-zoom-in" class="btn btn-sm" title="拡大">＋</button>
+                </div>
+                <span id="placement-hint-badge" class="hint-pill">ピンチで拡大縮小 / ドラッグ移動</span>
+              </div>
+              <canvas id="canvas-placement" class="interactive-canvas"></canvas>
+            </div>
+          </div>
+
+          <div class="side-panel">
+            <h2 class="section-title">Step 3: バンド・機材・スポットライト</h2>
+            <div class="sub-tabs" role="tablist">
+              <button class="sub-tab active" data-subtab="member">バンドメンバー</button>
+              <button class="sub-tab" data-subtab="equipment">機材配置</button>
+              <button class="sub-tab" data-subtab="spotlight">スポットライト</button>
+            </div>
+
+            <!-- Sub-tab: Members -->
+            <div id="subtab-member" class="subtab-pane active">
+              <div class="card">
+                <div class="card-title">編成プリセット</div>
+                <div class="grid-2">
+                  <button class="btn btn-sm" data-band-preset="3piece">3ピース</button>
+                  <button class="btn btn-sm" data-band-preset="4piece">4ピース (定番)</button>
+                  <button class="btn btn-sm" data-band-preset="5piece">5ピース (Key入)</button>
+                  <button class="btn btn-sm btn-danger" data-band-preset="clear">全クリア</button>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-title">タップ配置パート</div>
+                <div id="role-palette" class="grid-3"></div>
+              </div>
+
+              <div class="card">
+                <div class="card-title">配置済みメンバー</div>
+                <div id="member-list" class="item-list"></div>
+              </div>
+
+              <div id="member-inspector" class="card">
+                <div class="card-title">選択メンバーの調整 (体型・身長・向き)</div>
+                <div class="form-grid">
+                  <label class="field">
+                    <span>表示名</span>
+                    <input id="inp-m-name" type="text" />
+                  </label>
+                  <label class="field">
+                    <span>パート</span>
+                    <select id="sel-m-role"></select>
+                  </label>
+                  <label class="field">
+                    <span>体型</span>
+                    <select id="sel-m-body"></select>
+                  </label>
+                  <label class="field">
+                    <span>身長</span>
+                    <div class="input-unit"><input id="inp-m-height" type="number" inputmode="numeric" min="120" max="220" step="1" /><span>cm</span></div>
+                  </label>
+                  <label class="field">
+                    <span>向き (0°=客席)</span>
+                    <div class="input-unit"><input id="inp-m-facing" type="number" min="-180" max="180" step="15" /><span>°</span></div>
+                  </label>
+                  <label class="field">
+                    <span>衣装カラー</span>
+                    <input id="inp-m-color" type="color" class="color-input" />
+                  </label>
+                </div>
+                <button id="btn-m-delete" class="btn btn-danger btn-sm full-width">このメンバーを削除</button>
+              </div>
+            </div>
+
+            <!-- Sub-tab: Equipment -->
+            <div id="subtab-equipment" class="subtab-pane">
+              <div class="card">
+                <div class="card-title">機材プリセット</div>
+                <div class="grid-3">
+                  <button class="btn btn-sm" data-equip-preset="standard">標準セット</button>
+                  <button class="btn btn-sm" data-equip-preset="full_rock">フル+スモーク</button>
+                  <button class="btn btn-sm btn-danger" data-equip-preset="clear">全クリア</button>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-title">タップ配置する機材</div>
+                <div id="equip-palette" class="grid-2"></div>
+              </div>
+
+              <div class="card">
+                <div class="card-title">配置済み機材一覧</div>
+                <div id="equip-list" class="item-list"></div>
+              </div>
+
+              <div id="equip-inspector" class="card">
+                <div class="card-title">選択機材の調整</div>
+                <div class="form-grid">
+                  <label class="field">
+                    <span>名前</span>
+                    <input id="inp-e-name" type="text" />
+                  </label>
+                  <label class="field">
+                    <span>種別</span>
+                    <select id="sel-e-type"></select>
+                  </label>
+                  <label class="field">
+                    <span>向き</span>
+                    <div class="input-unit"><input id="inp-e-facing" type="number" min="-180" max="180" step="15" /><span>°</span></div>
+                  </label>
+                  <label class="field">
+                    <span>サイズ倍率</span>
+                    <div class="input-unit"><input id="inp-e-scale" type="number" min="0.6" max="1.8" step="0.1" /><span>x</span></div>
+                  </label>
+                </div>
+                <button id="btn-e-delete" class="btn btn-danger btn-sm full-width">この機材を削除</button>
+              </div>
+            </div>
+
+            <!-- Sub-tab: Spotlights -->
+            <div id="subtab-spotlight" class="subtab-pane">
+              <div class="card">
+                <div class="card-title">スポットライト配置プリセット</div>
+                <div class="grid-2">
+                  <button class="btn btn-sm" data-light-preset="standard">標準5灯</button>
+                  <button class="btn btn-sm" data-light-preset="front_and_back">前後6灯</button>
+                  <button class="btn btn-sm" data-light-preset="center_focus">センター集中</button>
+                  <button class="btn btn-sm" data-light-preset="sync_theme">テーマ色に同期</button>
+                  <button class="btn btn-sm btn-danger" data-light-preset="clear">全クリア</button>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-title">配置済みスポットライト</div>
+                <div id="light-list" class="item-list"></div>
+              </div>
+
+              <div id="light-inspector" class="card">
+                <div class="card-title">選択スポットライトの色・広がり調整</div>
+                <div class="form-grid">
+                  <label class="field">
+                    <span>ライト名</span>
+                    <input id="inp-l-name" type="text" />
+                  </label>
+                  <label class="field">
+                    <span>カスタム色</span>
+                    <input id="inp-l-color" type="color" class="color-input" />
+                  </label>
+                </div>
+                <div class="field">
+                  <span>定番ステージカラー</span>
+                  <div id="light-swatches" class="swatch-grid"></div>
+                </div>
+                <div class="form-grid">
+                  <label class="field">
+                    <span>照射の広がり</span>
+                    <div class="input-unit"><input id="inp-l-spread" type="number" min="0.45" max="3.5" step="0.15" /><span>m</span></div>
+                  </label>
+                  <label class="field">
+                    <span>明るさ: <strong id="lbl-l-int">85%</strong></span>
+                    <input id="rng-l-int" type="range" min="20" max="100" step="5" />
+                  </label>
+                </div>
+                <button id="btn-l-delete" class="btn btn-danger btn-sm full-width">このライトを削除</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STEP 4: DUAL 3D SIMULATION ==================== -->
+      <section id="step-3" class="step-panel">
+        <div class="sim-layout">
+          <div class="sim-toolbar">
+            <div class="toolbar-group">
+              <label class="inline-label">テーマ:</label>
+              <select id="sel-theme-step4" class="select-sm"></select>
+              <button id="btn-sync-theme-3d" class="btn btn-sm">ライト色同期</button>
+              <label class="inline-label">客席:</label>
+              <select id="sel-3d-seating" class="select-sm">
+                <option value="standing">立ち見 (スタンディング)</option>
+                <option value="seated">着席 (椅子整列)</option>
+              </select>
+              <label class="inline-label">キャラ:</label>
+              <select id="sel-3d-charstyle" class="select-sm">
+                <option value="human">人型 (デフォルト)</option>
+                <option value="bear25d">2.5D クマ</option>
+              </select>
+            </div>
+            <div class="toolbar-group checks">
+              <label class="check-item"><input id="chk-3d-spots" type="checkbox" checked /><span>スポットライト</span></label>
+              <label class="check-item"><input id="chk-3d-audience" type="checkbox" checked /><span>観客</span></label>
+              <label class="check-item"><input id="chk-3d-labels" type="checkbox" checked /><span>名前ラベル</span></label>
+              <span class="inline-label" style="margin-left:4px;">演出:</span>
+              <label class="check-item"><input id="chk-3d-penlight" type="checkbox" checked /><span>ペンライト</span></label>
+              <label class="check-item"><input id="chk-3d-jump" type="checkbox" /><span>ジャンプ</span></label>
+              <label class="check-item"><input id="chk-3d-wave" type="checkbox" /><span>ウェーブ</span></label>
+            </div>
+            <div class="toolbar-group mobile-view-switcher">
+              <button class="btn btn-sm view-switch-btn active" data-layout="dual">2画面</button>
+              <button class="btn btn-sm view-switch-btn" data-layout="audience">客席のみ</button>
+              <button class="btn btn-sm view-switch-btn" data-layout="band">バンドのみ</button>
+            </div>
+          </div>
+
+          <div id="viewports-grid" class="viewports-grid layout-dual">
+            <!-- Left / Top Viewport: Audience View -->
+            <div id="pane-audience" class="viewport-card">
+              <div class="viewport-bar">
+                <div class="vp-bar-left">
+                  <span class="vp-badge badge-cyan">客席視点</span>
+                  <select id="sel-aud-preset" class="select-sm">
+                    <option value="custom">配置カメラ位置</option>
+                    <option value="front">最前列中央</option>
+                    <option value="center">客席中央</option>
+                    <option value="back">客席後方</option>
+                    <option value="left">左サイド</option>
+                    <option value="right">右サイド</option>
+                  </select>
+                </div>
+                <div class="vp-bar-right">
+                  <button id="btn-aud-mode" class="btn btn-sm">俯瞰3D</button>
+                  <button id="btn-aud-reset" class="btn btn-sm">リセット</button>
+                  <button id="btn-aud-png" class="btn btn-sm btn-primary">PNG</button>
+                </div>
+              </div>
+              <div id="mount-aud-3d" class="viewport-mount">
+                <div id="labels-aud-3d" class="label-overlay"></div>
+                <div id="hud-aud-3d" class="hud-top"></div>
+                <div class="hud-bottom">1本指/左ドラッグ: 回転 ・ 2本指/右ドラッグ: 移動 ・ ピンチ/ホイール: ズーム</div>
+              </div>
+            </div>
+
+            <!-- Right / Bottom Viewport: Band Member View -->
+            <div id="pane-band" class="viewport-card">
+              <div class="viewport-bar">
+                <div class="vp-bar-left">
+                  <span class="vp-badge badge-pink">バンド視点</span>
+                  <select id="sel-band-member" class="select-sm"></select>
+                </div>
+                <div class="vp-bar-right">
+                  <button id="btn-band-mode" class="btn btn-sm">俯瞰3D</button>
+                  <button id="btn-band-reset" class="btn btn-sm">リセット</button>
+                  <button id="btn-band-png" class="btn btn-sm btn-primary">PNG</button>
+                </div>
+              </div>
+              <div id="mount-band-3d" class="viewport-mount">
+                <div id="labels-band-3d" class="label-overlay"></div>
+                <div id="hud-band-3d" class="hud-top"></div>
+                <div class="hud-bottom">1本指/左ドラッグ: 回転 ・ 2本指/右ドラッグ: 移動 ・ ピンチ/ホイール: ズーム</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Wizard Footer -->
+    <footer class="bottom-bar">
+      <div id="footer-summary" class="footer-summary"></div>
+      <div class="footer-nav">
+        <button id="btn-prev" class="btn">← 戻る</button>
+        <button id="btn-next" class="btn btn-primary">次へ →</button>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="./js/app.js?v=7"></script>
+</body>
+</html>
